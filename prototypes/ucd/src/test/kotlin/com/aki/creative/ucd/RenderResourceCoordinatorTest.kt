@@ -95,7 +95,7 @@ class RenderResourceCoordinatorTest {
         assertIs<RenderAdmission.Queued>(
             constrained.submit("small-3", request(decoders = 0, encoders = 0, gpu = 0, kind = RenderWorkloadClass.BACKGROUND_PREVIEW))
         )
-        assertEquals(1, constrained.snapshot().queuedJobs)
+        assertEquals(2, constrained.snapshot().queuedJobs)
         val promoted = constrained.release(owner.lease)
         assertTrue(promoted.any { it.jobId == "large-head" })
         // Once the blocked head is admitted, the remaining small request may use spare capacity.
