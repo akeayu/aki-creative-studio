@@ -110,7 +110,7 @@ class RenderSemanticParityTest {
         System.getProperty("java.class.path").split(File.pathSeparator).filter { it.isNotBlank() }.forEach(urls::add)
         var loader: ClassLoader? = javaClass.classLoader
         while (loader != null) {
-            if (loader is URLClassLoader) loader.urLs.forEach { urls.add(File(it.toURI()).path) }
+            if (loader is URLClassLoader) loader.getURLs().forEach { urls.add(File(it.toURI()).path) }
             loader = loader.parent
         }
         listOf(
