@@ -75,20 +75,87 @@ class RenderResourceCoordinatorTest {
         assertEquals(2, c.snapshot().activeJobs)
     }
 
-    @Test fun fifoHeadOfLineBlockingIsDeterministicAndDocumented() {
+    @Test fun boundedBypassAvoidsHeadOfLineBlockingWithoutUnlimitedOvertaking() {
         val constrained = RenderResourceCoordinator(
-            RenderResourceBudget(2, 2, 1, 2, 500, 2)
+            RenderResourceBudget(5, 2, 1, 4, 2_000, 5),
+            RenderSchedulingPolicy(reservedInteractiveJobSlots = 0, maxBypassesPerRequest = 2)
         )
-        val first = assertIs<RenderAdmission.Started>(
-            constrained.submit("first", request(decoders = 1, memory = 200))
+        val owner = assertIs<RenderAdmission.Started>(
+            constrained.submit("encoder-owner", request(decoders = 0, encoders = 1, gpu = 0))
+        )
+        assertIs<RenderAdmission.Queued>(
+            constrained.submit("large-head", request(decoders = 0, encoders = 1, gpu = 0, kind = RenderWorkloadClass.BACKGROUND_PREVIEW))
+        )
+        val small1 = assertIs<RenderAdmission.Started>(
+            constrained.submit("small-1", request(decoders = 1, encoders = 0, gpu = 0, kind = RenderWorkloadClass.BACKGROUND_PREVIEW))
+        )
+        val small2 = assertIs<RenderAdmission.Started>(
+            constrained.submit("small-2", request(decoders = 1, encoders = 0, gpu = 0, kind = RenderWorkloadClass.BACKGROUND_PREVIEW))
+        )
+        assertIs<RenderAdmission.Queued>(
+            constrained.submit("small-3", request(decoders = 0, encoders = 0, gpu = 0, kind = RenderWorkloadClass.BACKGROUND_PREVIEW))
+        )
+        val promoted = constrained.release(owner.lease)
+        assertTrue(promoted.any { it.jobId == "large-head" })
+        assertEquals(1, constrained.snapshot().queuedJobs)
+        constrained.release(small1.lease)
+        constrained.release(small2.lease)
+    }
+
+    @Test fun interactivePreviewHasAReservedJobSlotAgainstExportSaturation() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(2, 4, 2, 4, 2_000, 3),
+            RenderSchedulingPolicy(reservedInteractiveJobSlots = 1)
         )
         assertIs<RenderAdmission.Started>(
-            constrained.submit("second", request(decoders = 1, memory = 200))
+            c.submit("export-1", request(decoders = 0, encoders = 1, gpu = 1, kind = RenderWorkloadClass.FINAL_EXPORT))
         )
-        constrained.submit("large", request(decoders = 2, memory = 400))
-        constrained.submit("small", request(decoders = 1, memory = 100))
-        assertTrue(constrained.release(first.lease).isEmpty())
-        assertEquals(2, constrained.snapshot().queuedJobs)
+        assertIs<RenderAdmission.Queued>(
+            c.submit("export-2", request(decoders = 0, encoders = 1, gpu = 1, kind = RenderWorkloadClass.FINAL_EXPORT))
+        )
+        val preview = assertIs<RenderAdmission.Started>(
+            c.submit("interactive", request(decoders = 1, encoders = 0, gpu = 1))
+        )
+        assertEquals(2, c.snapshot().activeJobs)
+        assertEquals(1, c.snapshot().queuedJobs)
+        assertEquals("interactive", preview.lease.jobId)
+    }
+
+    @Test fun backgroundAndExportAlternateAfterInteractiveBurst() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(1, 2, 1, 2, 1_000, 4),
+            RenderSchedulingPolicy(reservedInteractiveJobSlots = 0, maxConsecutiveInteractiveAdmissions = 1)
+        )
+        val active = assertIs<RenderAdmission.Started>(c.submit("preview-active", request()))
+        assertIs<RenderAdmission.Queued>(
+            c.submit("background", request(kind = RenderWorkloadClass.BACKGROUND_PREVIEW))
+        )
+        assertIs<RenderAdmission.Queued>(
+            c.submit("export", request(kind = RenderWorkloadClass.FINAL_EXPORT))
+        )
+        val first = c.release(active.lease).single()
+        assertEquals("background", first.jobId)
+        val second = c.release(first).single()
+        assertEquals("export", second.jobId)
+    }
+
+    @Test fun newInteractiveArrivalCannotBeBypassedByWaitingExport() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(2, 4, 2, 4, 2_000, 3),
+            RenderSchedulingPolicy(reservedInteractiveJobSlots = 1)
+        )
+        val first = assertIs<RenderAdmission.Started>(
+            c.submit("first-export", request(decoders = 0, encoders = 1, gpu = 1, kind = RenderWorkloadClass.FINAL_EXPORT))
+        )
+        assertIs<RenderAdmission.Queued>(
+            c.submit("waiting-export", request(decoders = 0, encoders = 1, gpu = 1, kind = RenderWorkloadClass.FINAL_EXPORT))
+        )
+        val preview = assertIs<RenderAdmission.Started>(
+            c.submit("new-preview", request(decoders = 1, encoders = 0, gpu = 1))
+        )
+        assertEquals("new-preview", preview.lease.jobId)
+        assertEquals(1, c.snapshot().queuedJobs)
+        c.release(first.lease)
     }
 
     @Test fun releasePromotesOnlyRequestsThatFitRemainingBudgets() {
