@@ -99,4 +99,67 @@ class RenderResourceCoordinatorTest {
         assertEquals(1, c.snapshot().activeJobs)
         assertEquals(0, c.snapshot().queuedJobs)
     }
+    @Test fun intAggregateOverflowNeverAdmitsOverBudgetRequest() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(2, Int.MAX_VALUE, 0, 0, 10_000, 1)
+        )
+        val first = assertIs<RenderAdmission.Started>(
+            c.submit("large", request(decoders = Int.MAX_VALUE - 1, gpu = 0, memory = 1))
+        )
+        assertIs<RenderAdmission.Queued>(
+            c.submit("overflow", request(decoders = 10, gpu = 0, memory = 1))
+        )
+        assertEquals(Int.MAX_VALUE - 1, c.snapshot().decoderSessions)
+        assertEquals(1, c.release(first.lease).size)
+        assertEquals(10, c.snapshot().decoderSessions)
+    }
+
+    @Test fun encoderAndGpuAggregateLimitsAreCheckedBeforeAdmission() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(2, 0, Int.MAX_VALUE, Int.MAX_VALUE, 10_000, 2)
+        )
+        val first = assertIs<RenderAdmission.Started>(
+            c.submit("first", request(decoders = 0, encoders = Int.MAX_VALUE - 1, gpu = Int.MAX_VALUE - 1, memory = 1))
+        )
+        assertIs<RenderAdmission.Queued>(
+            c.submit("second", request(decoders = 0, encoders = 10, gpu = 10, memory = 1))
+        )
+        assertEquals(Int.MAX_VALUE - 1, c.snapshot().encoderSessions)
+        assertEquals(Int.MAX_VALUE - 1, c.snapshot().gpuUnits)
+        c.release(first.lease)
+        assertEquals(10, c.snapshot().encoderSessions)
+        assertEquals(10, c.snapshot().gpuUnits)
+    }
+
+    @Test fun longAggregateOverflowNeverWrapsIntoAvailableMemory() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(2, 0, 0, 0, Long.MAX_VALUE, 1)
+        )
+        val first = assertIs<RenderAdmission.Started>(
+            c.submit("almost-all-memory", request(decoders = 0, gpu = 0, memory = Long.MAX_VALUE - 100))
+        )
+        assertIs<RenderAdmission.Queued>(
+            c.submit("overflow-memory", request(decoders = 0, gpu = 0, memory = 200))
+        )
+        assertEquals(Long.MAX_VALUE - 100, c.snapshot().memoryBytes)
+        c.release(first.lease)
+        assertEquals(200, c.snapshot().memoryBytes)
+    }
+
+    @Test fun exactIntAndLongBudgetBoundariesRemainAdmissible() {
+        val c = RenderResourceCoordinator(
+            RenderResourceBudget(1, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE, Long.MAX_VALUE, 0)
+        )
+        assertIs<RenderAdmission.Started>(
+            c.submit("exact-max", request(
+                decoders = Int.MAX_VALUE, encoders = Int.MAX_VALUE,
+                gpu = Int.MAX_VALUE, memory = Long.MAX_VALUE
+            ))
+        )
+        assertEquals(
+            RenderResourceSnapshot(1, 0, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE, Long.MAX_VALUE),
+            c.snapshot()
+        )
+    }
+
 }
