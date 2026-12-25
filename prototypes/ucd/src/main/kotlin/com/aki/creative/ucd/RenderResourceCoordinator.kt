@@ -237,41 +237,39 @@ class RenderResourceCoordinator(
         return admitted
     }
 
+    private data class Candidate(val index: Int, val bypassedIndices: List<Int>)
+
     private fun selectNextAdmissibleIndex(): Int? {
-        val interactive = firstAdmissibleIndex(RenderWorkloadClass.INTERACTIVE_PREVIEW)
-        val background = firstAdmissibleIndex(RenderWorkloadClass.BACKGROUND_PREVIEW)
-        val export = firstAdmissibleIndex(RenderWorkloadClass.FINAL_EXPORT)
+        val interactive = firstAdmissibleCandidate(RenderWorkloadClass.INTERACTIVE_PREVIEW)
+        val background = firstAdmissibleCandidate(RenderWorkloadClass.BACKGROUND_PREVIEW)
+        val export = firstAdmissibleCandidate(RenderWorkloadClass.FINAL_EXPORT)
         val preferredNonInteractive = if (nextNonInteractiveClass == RenderWorkloadClass.BACKGROUND_PREVIEW) {
             background ?: export
         } else {
             export ?: background
         }
-        return when {
+        val selected = when {
             interactive != null && preferredNonInteractive == null -> interactive
             interactive != null && consecutiveInteractiveAdmissions < policy.maxConsecutiveInteractiveAdmissions -> interactive
             preferredNonInteractive != null -> preferredNonInteractive
             interactive != null -> interactive
             else -> null
-        }
+        } ?: return null
+        selected.bypassedIndices.forEach { pending[it].bypasses++ }
+        return selected.index
     }
 
     /**
-     * Selects the oldest feasible request of one class. A later same-class request may
-     * bypass an infeasible head only up to maxBypassesPerRequest times.
+     * Selects the oldest feasible request of one class without mutating queue state.
+     * A later same-class request may bypass an infeasible head only up to the configured bound.
      */
-    private fun firstAdmissibleIndex(workloadClass: RenderWorkloadClass): Int? {
+    private fun firstAdmissibleCandidate(workloadClass: RenderWorkloadClass): Candidate? {
         val classIndices = pending.indices.filter { pending[it].request.workloadClass == workloadClass }
         if (classIndices.isEmpty()) return null
-        val head = pending[classIndices.first()]
-        if (head.bypasses >= policy.maxBypassesPerRequest && !isAdmissible(head.request)) return null
         for (index in classIndices) {
             val candidate = pending[index]
             if (isAdmissible(candidate.request)) {
-                for (priorIndex in classIndices) {
-                    if (priorIndex >= index) break
-                    pending[priorIndex].bypasses++
-                }
-                return index
+                return Candidate(index, classIndices.filter { it < index })
             }
             if (candidate.bypasses >= policy.maxBypassesPerRequest) return null
         }
