@@ -2,7 +2,7 @@ name: UCD Kotlin/JVM verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/a2-prototype-4-media-render-feasibility]
     paths:
       - "prototypes/ucd/**"
       - ".github/workflows/ucd-prototype.yml"
