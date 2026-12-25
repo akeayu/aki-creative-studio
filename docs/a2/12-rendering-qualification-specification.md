@@ -334,13 +334,15 @@ For each FI case, capture precondition, injection seed, timestamp, expected stat
 
 | Gate | Existing evidence | Remaining qualification | Status |
 |---|---|---|---|
-| R1 Admission contract | Deterministic coordinator and invariant tests | Overflow-safe accounting review; Android resource adapter remains separate | PASS (contract only) |
-| R2 Scheduling policy | Workload classes and FIFO queue model | Workload-aware scheduling, latency and starvation evidence | OPEN |
-| R3 Semantic parity | Field-level signature comparison and tests | Canonical parameter serialization and renderer adapter evidence | PASS (semantic model only) |
+| R1 Admission contract | Overflow-safe deterministic coordinator, checked snapshot totals, invariant checks and boundary tests at Int.MAX_VALUE/Long.MAX_VALUE | Android resource adapter and measured memory/codec/GPU/thermal behavior remain separate | PASS (JVM contract only) |
+| R2 Scheduling policy | Workload-class labels and bounded FIFO queue model | Workload-aware scheduling, latency, fairness and starvation evidence | OPEN |
+| R3 Semantic parity | Versioned v1 semantic model, reduced rational timebase, fixed-point 2D transform, effect parameter digests and deterministic JSON round-trip tests | Cross-process golden signature fixtures; explicit typed/canonical parameter-value contract; transform coordinate-space/domain coverage; renderer adapter and output equivalence | OPEN (implementation partial; canonical contract validation incomplete) |
 | R4 Rendered-output parity | None | Independent decoded frame/color/audio validation | OPEN |
 | R5 Device resource qualification | None | Physical-device memory/codec/GPU/thermal/power evidence | OPEN |
 | R6 Lifecycle and recovery | JVM state-machine tests only | Android fault injection, cleanup and crash recovery | OPEN |
 | R7 Multi-studio concurrency | None | Combined device workloads and output correctness | OPEN |
+
+**Disposition rationale after PR #7 review (exact head `d4c9380268de1f93c60e5cd807826d1845e81911`):** R1's arithmetic-overflow and aggregate-snapshot defects are closed in the deterministic JVM model and covered by boundary tests, so R1 is now PASS at contract level only. R3's implementation materially improves the model, but its tests prove same-runtime round trips and string-map ordering, not cross-process/cross-serializer golden stability or canonical semantics for typed effect parameter values. The fixed-point transform currently models 2D translation/scale/rotation without declaring coordinate space or broader transform domains. R3 therefore remains OPEN until those contract details and fixtures are made explicit. This disposition does not claim renderer or device qualification.
 
 A PASS marked “contract only” is not a device qualification pass. Product capability claims require R1–R7 evidence appropriate to the claimed profile.
 
