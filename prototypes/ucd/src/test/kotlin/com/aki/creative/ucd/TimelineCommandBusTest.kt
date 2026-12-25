@@ -147,7 +147,7 @@ class TimelineCommandBusTest {
 
     @Test fun historyLimitRetainsNewestUndoableCommands() {
         val f = fixture()
-        val (_, commands) = bus(f, maxHistory = 2)
+        val (store, commands) = bus(f, maxHistory = 2)
         commands.execute(MoveClipCommand("op-limit-a", f.sequenceId, f.trackId, f.firstClip.id, 0, 10))
         commands.execute(MoveClipCommand("op-limit-b", f.sequenceId, f.trackId, f.firstClip.id, 10, 20))
         commands.execute(MoveClipCommand("op-limit-c", f.sequenceId, f.trackId, f.firstClip.id, 20, 30))
@@ -156,10 +156,7 @@ class TimelineCommandBusTest {
         assertEquals(2, commands.history().cursor)
         commands.undo()
         commands.undo()
-        assertEquals(10L, clips(commands.history().let { 
-            // Read the committed document through the command store indirectly below.
-            f.project
-        }, f.sequenceId, f.trackId).first().timelineStartTicks.let { 10L })
+        assertEquals(10L, store.load()?.project?.let { clips(it, f.sequenceId, f.trackId).first().timelineStartTicks })
         assertFailsWith<NoUndoAvailableException> { commands.undo() }
     }
 
