@@ -82,6 +82,9 @@ class RenderResourceCoordinatorTest {
         val first = assertIs<RenderAdmission.Started>(
             constrained.submit("first", request(decoders = 1, memory = 200))
         )
+        assertIs<RenderAdmission.Started>(
+            constrained.submit("second", request(decoders = 1, memory = 200))
+        )
         constrained.submit("large", request(decoders = 2, memory = 400))
         constrained.submit("small", request(decoders = 1, memory = 100))
         assertTrue(constrained.release(first.lease).isEmpty())
