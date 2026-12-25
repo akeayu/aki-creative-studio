@@ -88,3 +88,31 @@ No Android SDK, MediaCodec, Media3, OpenGL ES, Vulkan, Filament, native code, AP
 - Media3 CompositionPlayer preview and current limitations: https://developer.android.com/media/media3/transformer/compositionplayer
 - Media3 Composition model: https://developer.android.com/media/media3/transformer/composition
 - Media3 transformations: https://developer.android.com/media/media3/transformer/transformations
+
+
+## R1/R3 correctness correction (A2 follow-up)
+
+The initial experiment established the admission and comparison contracts, but review identified correctness gaps. The separately scoped R1/R3 follow-up closes the deterministic JVM-model gaps below; it does not qualify Android resources or rendered pixels.
+
+### R1 — overflow-safe accounting
+
+- Aggregate decoder, encoder, GPU-unit and memory-byte totals use checked arithmetic.
+- An addition overflow is treated as non-admissible capacity; it can never wrap into apparent free capacity.
+- Snapshot aggregation uses checked arithmetic rather than `sumOf` with wrapping primitive addition.
+- Active-job, queue and resource-budget invariants are asserted after admission, release, queued cancellation and promotion.
+- Boundary tests exercise near-`Int.MAX_VALUE` session/GPU totals, `Long.MAX_VALUE` memory totals, exact maximum-budget admission and promotion after release.
+- The coordinator remains an estimate-based ownership model; it does not allocate or measure device resources.
+
+### R3 — canonical versioned semantic identity
+
+- Semantic signatures use schema version 1 and deterministic compact JSON encoding with a fixed declaration order.
+- Presentation time includes a positive, reduced rational timebase and integer ticks.
+- Transform identity uses fixed-point integer fields, avoiding platform-dependent floating-point string formatting.
+- Effect identity includes canonical effect ID, implementation version and a SHA-256 digest of NFC-normalized, key-sorted, length-prefixed parameter data.
+- Blend-mode and color-space identifiers use constrained canonical lowercase identifiers.
+- Unknown schema versions and unknown quality/approximation identifiers are rejected rather than silently accepted.
+- Round-trip, map-order invariance, rational-timebase, transform, effect-parameter and field-mismatch tests establish deterministic model behavior.
+
+### Remaining qualification boundary
+
+R1 remains a contract-only pass until Android adapters are measured against actual memory, codec, GPU and thermal behavior. R3 remains a semantic-model pass; it does not establish pixel, colorimetric, audio-waveform or encoded-output parity. Those remain R4/R5 device qualification work. R2 scheduling remains a separate implementation phase and is not included here.
