@@ -1,0 +1,48 @@
+name: UCD Kotlin/JVM verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "prototypes/ucd/**"
+      - ".github/workflows/ucd-prototype.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "prototypes/ucd/**"
+      - ".github/workflows/ucd-prototype.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ucd-prototype-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ucd-tests:
+    name: UCD and persistence tests (JDK 21 / Gradle 8.10.2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact revision
+        uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install pinned Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Run UCD and persistence tests
+        run: gradle --no-daemon --stacktrace -p prototypes/ucd clean test
+      - name: Upload JUnit XML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ucd-junit-reports
+          path: prototypes/ucd/build/test-results/test/*.xml
+          if-no-files-found: warn
+          retention-days: 14
