@@ -1,20 +1,18 @@
-# UCD Kotlin/JVM Prototype (A2-1)
+# UCD Kotlin/JVM prototype
 
-This is a platform-neutral experiment for the Universal Creative Document draft. It is not the Android application and does not freeze schema v0.1.
+## Toolchain
+- JDK: 21
+- Gradle: 8.10.2 (pinned in GitHub Actions)
+- Kotlin: 2.0.21
+- kotlinx.serialization: 1.7.3
 
-## Scope
-- Kotlin/JVM domain types for project, sequence, track, clip and asset.
-- UUID-backed stable entity identifiers.
-- Reduced positive rational values for frame rate, timebase and playback rate.
-- Strict JSON encode/decode using kotlinx.serialization.
-- Structural validation for IDs, references, sequence dimensions, source ranges and schema version.
-- Deterministic round-trip and rejection tests.
+## Run tests
+From the repository root:
 
-## Run
-Requires JDK 21 and Gradle 8.5+ (or a compatible Gradle installation).
+```bash
+gradle --no-daemon --stacktrace -p prototypes/ucd clean test
+```
 
-    cd prototypes/ucd
-    gradle test
+JUnit XML reports are written to `prototypes/ucd/build/test-results/test/`.
 
-## Deliberate limitations
-The prototype does not yet implement package I/O, migration execution, nested sequence graph validation, transaction journal, media probing, collaboration identity or asset checksum verification. Unknown JSON keys are rejected; forward-compatible data must use the explicit extensions object. These constraints are test targets for later A2 iterations, not production-readiness claims.
+The module contains UCD model/codec/validation tests and transactional persistence/autosave/recovery tests. It is JVM-only and does not claim Android filesystem or Storage Access Framework qualification. A local Gradle installation must match 8.10.2; GitHub Actions installs that exact version automatically.
