@@ -105,7 +105,7 @@ The initial experiment established the admission and comparison contracts, but r
 
 ### R3 — canonical versioned semantic identity
 
-- Semantic signatures use schema version 1 and deterministic compact JSON encoding with a fixed declaration order.
+- The earlier schema-v1 signature was superseded by schema version 2 in the R3-only follow-up and deterministic compact JSON encoding with a fixed declaration order.
 - Presentation time includes a positive, reduced rational timebase and integer ticks.
 - Transform identity uses fixed-point integer fields, avoiding platform-dependent floating-point string formatting.
 - Effect identity includes canonical effect ID, implementation version and a SHA-256 digest of NFC-normalized, key-sorted, length-prefixed parameter data.
@@ -116,3 +116,15 @@ The initial experiment established the admission and comparison contracts, but r
 ### Remaining qualification boundary
 
 R1 remains a contract-only pass until Android adapters are measured against actual memory, codec, GPU and thermal behavior. R3 remains a semantic-model pass; it does not establish pixel, colorimetric, audio-waveform or encoded-output parity. Those remain R4/R5 device qualification work. R2 scheduling remains a separate implementation phase and is not included here.
+
+
+### R3-only correction — schema v2 (this follow-up)
+
+The R3 correction makes the canonical contract independently testable:
+
+- **Golden signatures:** a checked-in canonical JSON fixture and fixed SHA-256 parameter digest pin the exact bytes. The test launches two fresh JVM processes and requires each output to match the fixture byte-for-byte; same-process encode/decode round trips are not used as a substitute for this cross-process check.
+- **Typed parameters:** EffectParameterValue distinguishes NFC-normalized text, signed 64-bit integer, canonical decimal, Boolean, canonical enum ID, ordered arrays and recursively canonical objects. The versioned binary encoding uses explicit type tags, UTF-8 byte lengths, deterministic unsigned UTF-8 key ordering and nested object collision rejection. Decimal trailing zeros and negative/positive zero normalize; arrays preserve order. Parameter canonicalization version 2 is included in effect identity.
+- **Collision and normalization tests:** Unicode NFC key collisions are rejected at top-level and nested-object scope; equivalent Unicode and decimal values normalize identically; distinct types, arrays and length-framed structures remain distinguishable.
+- **Versioned transforms:** transform schema v2 explicitly declares coordinate space (CANVAS_NORMALIZED, CANVAS_PIXELS, WORLD_UNITS) and dimensions (TWO_D, THREE_D). Canvas spaces are 2D-only; world space supports 2D/3D. Translation, pivot and skew use integer micro-units, scale uses integer micro-scale, and rotation uses millidegrees. Unsupported versions and incompatible coordinate-space/dimension combinations are rejected.
+
+These tests validate deterministic semantic serialization and transform contract shape only. They do not prove cross-language canonicalization, renderer adapter equivalence, pixel/color/audio parity or device qualification. Any future change to the canonical encoding requires a new explicit version and new golden fixture; do not silently rewrite schema-v2 goldens.

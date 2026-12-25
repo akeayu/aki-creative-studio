@@ -1,5 +1,11 @@
 package com.aki.creative.ucd
 
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import java.math.BigDecimal
+import java.nio.ByteBuffer
+import java.nio.CharBuffer
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.text.Normalizer
@@ -41,20 +47,151 @@ private fun gcd(a: Long, b: Long): Long {
     return x
 }
 
+@Serializable
+enum class TransformCoordinateSpace { CANVAS_NORMALIZED, CANVAS_PIXELS, WORLD_UNITS }
+
+@Serializable
+enum class TransformDimensions { TWO_D, THREE_D }
+
 /**
- * Fixed-point transform identity. Translation/scale use 1e-6 units;
- * rotation uses millidegrees. No platform floating-point formatting enters the signature.
+ * Version 2 transform contract. Translation/pivot/skew are fixed-point micro-units,
+ * scale is fixed-point micro-scale, and rotations are integer millidegrees.
+ * Canvas coordinate spaces are 2D; WORLD_UNITS supports 2D and 3D.
  */
 @Serializable
-data class CanonicalTransform(
+data class VersionedTransform(
+    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    val coordinateSpace: TransformCoordinateSpace,
+    val dimensions: TransformDimensions,
     val translateXMicrounits: Long,
     val translateYMicrounits: Long,
+    val translateZMicrounits: Long = 0,
     val scaleXMicrounits: Long,
     val scaleYMicrounits: Long,
-    val rotationMilliDegrees: Long
+    val scaleZMicrounits: Long = SCALE_ONE,
+    val rotationXMilliDegrees: Long = 0,
+    val rotationYMilliDegrees: Long = 0,
+    val rotationZMilliDegrees: Long = 0,
+    val pivotXMicrounits: Long = 0,
+    val pivotYMicrounits: Long = 0,
+    val pivotZMicrounits: Long = 0,
+    val skewXMicrounits: Long = 0,
+    val skewYMicrounits: Long = 0
 ) {
     init {
-        require(scaleXMicrounits > 0 && scaleYMicrounits > 0)
+        require(schemaVersion == CURRENT_SCHEMA_VERSION) { "Unsupported transform schema version: $schemaVersion" }
+        require(scaleXMicrounits > 0 && scaleYMicrounits > 0 && scaleZMicrounits > 0)
+        if (coordinateSpace != TransformCoordinateSpace.WORLD_UNITS) {
+            require(dimensions == TransformDimensions.TWO_D) { "Canvas coordinate spaces support 2D transforms only" }
+        }
+        if (dimensions == TransformDimensions.TWO_D) {
+            require(translateZMicrounits == 0L && scaleZMicrounits == SCALE_ONE)
+            require(rotationXMilliDegrees == 0L && rotationYMilliDegrees == 0L)
+            require(pivotZMicrounits == 0L)
+        }
+    }
+
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 2
+        const val SCALE_ONE = 1_000_000L
+    }
+}
+
+/** Explicitly typed effect parameter values; no implicit stringification is permitted. */
+sealed interface EffectParameterValue {
+    data class Text(val value: String) : EffectParameterValue
+    data class Integer(val value: Long) : EffectParameterValue
+    data class Decimal(val value: BigDecimal) : EffectParameterValue
+    data class BooleanValue(val value: Boolean) : EffectParameterValue
+    data class EnumValue(val canonicalId: String) : EffectParameterValue
+    data class ArrayValue(val values: List<EffectParameterValue>) : EffectParameterValue
+    data class ObjectValue(val values: Map<String, EffectParameterValue>) : EffectParameterValue
+}
+
+private object EffectParameterCanonicalizer {
+    const val VERSION = 2
+
+    fun encode(parameters: Map<String, EffectParameterValue>): ByteArray {
+        val output = ByteArrayOutputStream()
+        DataOutputStream(output).use { data ->
+            data.writeSizedBytes("aki-effect-parameters-v$VERSION".toByteArray(StandardCharsets.UTF_8))
+            writeObject(data, parameters)
+        }
+        return output.toByteArray()
+    }
+
+    private fun writeObject(data: DataOutputStream, values: Map<String, EffectParameterValue>) {
+        val normalized = values.entries.map { (key, value) ->
+            val canonicalKey = Normalizer.normalize(key, Normalizer.Form.NFC)
+            require(canonicalKey.isNotBlank()) { "Parameter names must not be blank" }
+            canonicalKey to value
+        }
+        require(normalized.map { it.first }.distinct().size == normalized.size) {
+            "Parameter names collide after Unicode NFC normalization"
+        }
+        val ordered = normalized.sortedWith { a, b -> compareUnsigned(utf8(a.first), utf8(b.first)) }
+        data.writeByte(7)
+        data.writeInt(ordered.size)
+        ordered.forEach { (key, value) ->
+            data.writeSizedBytes(utf8(key))
+            writeValue(data, value)
+        }
+    }
+
+    private fun writeValue(data: DataOutputStream, value: EffectParameterValue) {
+        when (value) {
+            is EffectParameterValue.Text -> {
+                data.writeByte(1)
+                data.writeSizedBytes(utf8(Normalizer.normalize(value.value, Normalizer.Form.NFC)))
+            }
+            is EffectParameterValue.Integer -> {
+                data.writeByte(2)
+                data.writeLong(value.value)
+            }
+            is EffectParameterValue.Decimal -> {
+                data.writeByte(3)
+                val decimal = value.value.stripTrailingZeros()
+                val canonical = if (decimal.compareTo(BigDecimal.ZERO) == 0) "0" else decimal.toPlainString()
+                data.writeSizedBytes(utf8(canonical))
+            }
+            is EffectParameterValue.BooleanValue -> {
+                data.writeByte(4)
+                data.writeBoolean(value.value)
+            }
+            is EffectParameterValue.EnumValue -> {
+                require(isCanonicalIdentifier(value.canonicalId)) { "Enum identifiers must be canonical lowercase IDs" }
+                data.writeByte(5)
+                data.writeSizedBytes(utf8(value.canonicalId))
+            }
+            is EffectParameterValue.ArrayValue -> {
+                data.writeByte(6)
+                data.writeInt(value.values.size)
+                value.values.forEach { writeValue(data, it) }
+            }
+            is EffectParameterValue.ObjectValue -> writeObject(data, value.values)
+        }
+    }
+
+    private fun utf8(value: String): ByteArray {
+        val buffer = StandardCharsets.UTF_8.newEncoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .encode(CharBuffer.wrap(value))
+        return ByteArray(buffer.remaining()).also { buffer.get(it) }
+    }
+
+    private fun compareUnsigned(left: ByteArray, right: ByteArray): Int {
+        for (index in 0 until minOf(left.size, right.size)) {
+            val a = left[index].toInt() and 0xff
+            val b = right[index].toInt() and 0xff
+            if (a != b) return a.compareTo(b)
+        }
+        return left.size.compareTo(right.size)
+    }
+
+    private fun DataOutputStream.writeSizedBytes(bytes: ByteArray) {
+        writeInt(bytes.size)
+        write(bytes)
     }
 }
 
@@ -62,45 +199,30 @@ data class CanonicalTransform(
 data class EffectSemanticIdentity(
     val effectId: String,
     val implementationVersion: String,
+    val parameterCanonicalizationVersion: Int,
     val parameterDigestSha256: String
 ) {
     init {
         require(isCanonicalIdentifier(effectId))
         require(isCanonicalIdentifier(implementationVersion))
+        require(parameterCanonicalizationVersion == EffectParameterCanonicalizer.VERSION)
         require(parameterDigestSha256.matches(Regex("[0-9a-f]{64}")))
     }
 
     companion object {
-        /**
-         * Hashes NFC-normalized parameter names/values in sorted-key, length-prefixed form.
-         * Map insertion order and locale therefore cannot alter the digest.
-         */
         fun fromParameters(
             effectId: String,
             implementationVersion: String,
-            parameters: Map<String, String>
+            parameters: Map<String, EffectParameterValue>
         ): EffectSemanticIdentity {
             require(isCanonicalIdentifier(effectId))
             require(isCanonicalIdentifier(implementationVersion))
-            val normalized = parameters.entries.map { (key, value) ->
-                Normalizer.normalize(key, Normalizer.Form.NFC) to
-                    Normalizer.normalize(value, Normalizer.Form.NFC)
-            }.sortedBy { it.first }
-            require(normalized.none { it.first.isBlank() })
-            require(normalized.map { it.first }.distinct().size == normalized.size) {
-                "Parameter names collide after Unicode normalization"
-            }
-            val canonical = buildString {
-                append("aki-effect-params-v1;")
-                normalized.forEach { (key, value) ->
-                    append(key.toByteArray(StandardCharsets.UTF_8).size).append(':').append(key)
-                    append(value.toByteArray(StandardCharsets.UTF_8).size).append(':').append(value)
-                }
-            }
             val digest = MessageDigest.getInstance("SHA-256")
-                .digest(canonical.toByteArray(StandardCharsets.UTF_8))
+                .digest(EffectParameterCanonicalizer.encode(parameters))
                 .joinToString("") { "%02x".format(it) }
-            return EffectSemanticIdentity(effectId, implementationVersion, digest)
+            return EffectSemanticIdentity(
+                effectId, implementationVersion, EffectParameterCanonicalizer.VERSION, digest
+            )
         }
     }
 }
@@ -108,10 +230,6 @@ data class EffectSemanticIdentity(
 private fun isCanonicalIdentifier(value: String): Boolean =
     value.matches(Regex("[a-z0-9][a-z0-9._-]*"))
 
-/**
- * Canonical identity of one frame's intended work. Timebase, effect parameter digests,
- * fixed-point transform, blend mode and color-space identifiers are explicit and versionable.
- */
 @Serializable
 data class RenderSemanticFrame(
     val frameIndex: Long,
@@ -119,7 +237,7 @@ data class RenderSemanticFrame(
     val timebase: RationalTimebase,
     val sourceSampleIds: List<String>,
     val orderedEffects: List<EffectSemanticIdentity>,
-    val transform: CanonicalTransform,
+    val transform: VersionedTransform,
     val blendModeId: String,
     val outputColorSpaceId: String,
     val audioSampleStart: Long? = null,
@@ -160,9 +278,8 @@ private data class CanonicalRenderSemanticDocument(
     val frames: List<RenderSemanticFrame>
 )
 
-/** Stable JSON codec for the versioned semantic identity; field order follows declarations. */
 object RenderSemanticCodec {
-    const val CURRENT_SCHEMA_VERSION = 1
+    const val CURRENT_SCHEMA_VERSION = 2
     private val json = Json { encodeDefaults = true; prettyPrint = false }
 
     fun encode(pass: RenderSemanticPass): String = json.encodeToString(
@@ -201,7 +318,6 @@ data class RenderParityReport(
     val previewApproximations: Set<RenderApproximation>
 )
 
-/** Compares canonical timeline/effect semantics; deliberately does not claim pixel-level parity. */
 object RenderSemanticParity {
     fun compare(preview: RenderSemanticPass, final: RenderSemanticPass): RenderParityReport {
         require(preview.quality == RenderQuality.PREVIEW)
@@ -209,9 +325,7 @@ object RenderSemanticParity {
         require(preview.signatureSchemaVersion == final.signatureSchemaVersion)
         val mismatches = mutableListOf<SemanticMismatch>()
         if (preview.frames.size != final.frames.size) {
-            mismatches += SemanticMismatch(
-                null, "frameCount", final.frames.size.toString(), preview.frames.size.toString()
-            )
+            mismatches += SemanticMismatch(null, "frameCount", final.frames.size.toString(), preview.frames.size.toString())
         }
         val count = minOf(preview.frames.size, final.frames.size)
         for (i in 0 until count) {
@@ -228,12 +342,7 @@ object RenderSemanticParity {
             if (p.audioSampleStart != f.audioSampleStart) mismatches += mismatch(p, f, "audioSampleStart")
             if (p.audioSampleEndExclusive != f.audioSampleEndExclusive) mismatches += mismatch(p, f, "audioSampleEndExclusive")
         }
-        return RenderParityReport(
-            semanticallyEquivalent = mismatches.isEmpty(),
-            comparedFrames = count,
-            mismatches = mismatches,
-            previewApproximations = preview.approximations
-        )
+        return RenderParityReport(mismatches.isEmpty(), count, mismatches, preview.approximations)
     }
 
     private fun mismatch(preview: RenderSemanticFrame, final: RenderSemanticFrame, field: String) =
