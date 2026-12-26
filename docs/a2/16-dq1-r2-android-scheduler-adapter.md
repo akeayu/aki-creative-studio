@@ -12,7 +12,7 @@ The Android app compiles the exact file:
 
 `prototypes/ucd/src/main/kotlin/com/aki/creative/ucd/RenderResourceCoordinator.kt`
 
-through a Gradle `Copy` task into the Android app's generated source directory before compilation. The generated file is derived directly from the canonical source on every clean build; no checked-in duplicate scheduler implementation is introduced. The JVM source and tests remain unchanged.
+through the Android Gradle Plugin Variant API's `addGeneratedSourceDirectory` contract. A Gradle `Copy` task materializes the canonical source into a variant-specific generated directory before compilation. The generated file is derived directly from the canonical source on every clean build; no checked-in duplicate scheduler implementation is introduced. The JVM source and tests remain unchanged.
 
 The adapter is:
 
@@ -86,7 +86,7 @@ Repeat with `r2-dq-02`, `r2-dq-04`, `r2-dq-06` and `r2-dq-08`. Save each output 
 
 ## Exit status and next work
 
-This adapter makes it possible to execute the R2 policy itself on an Android device. It does not close R2. The first physical run must validate that the app source and instrumentation APK install and that the JSONL evidence is complete and digest-consistent.
+This adapter makes it possible to execute the R2 policy itself on an Android device. It does not close R2. The Android CI gate now includes `lintDebug`, unit tests, app APK assembly, instrumentation APK assembly and Macrobenchmark APK assembly. Evidence artifacts are uploaded only after all build gates succeed, and missing expected artifact files fail the upload step. The first physical run must validate that the app source and instrumentation APK install and that the JSONL evidence is complete and digest-consistent.
 
 Subsequent qualification work still requires:
 1. Repeat the initial tests on the identified SM-A165F at least three times.
