@@ -30,6 +30,7 @@ class AndroidRenderSchedulerAdapter(
     private val eventSequence = AtomicLong(0)
     private val pendingSinceNs = mutableMapOf<String, Long>()
     private val activeLeases = linkedMapOf<String, RenderResourceLease>()
+    private val activeSinceNs = mutableMapOf<String, Long>()
 
     @Synchronized
     fun submit(
@@ -102,6 +103,7 @@ class AndroidRenderSchedulerAdapter(
     fun complete(requestId: String): List<String> {
         val lease = activeLeases.remove(requestId) ?: return emptyList()
         val completedAt = monotonicClockNs()
+        val activeDurationNs = (completedAt - (activeSinceNs.remove(requestId) ?: completedAt)).coerceAtLeast(0L)
         emit(
             QualificationEventNames.LEASE_RELEASED,
             requestId = requestId,
@@ -115,7 +117,7 @@ class AndroidRenderSchedulerAdapter(
             jobId = requestId,
             leaseId = leaseId(lease),
             workloadClass = lease.request.workloadClass.name,
-            attributes = mapOf("activeDurationNs" to (completedAt - lease.admissionSequence.coerceAtLeast(0L)).toString())
+            attributes = mapOf("activeDurationNs" to activeDurationNs.toString())
         )
 
         val promoted = coordinator.release(lease)
@@ -148,6 +150,7 @@ class AndroidRenderSchedulerAdapter(
 
     private fun recordStarted(lease: RenderResourceLease, requestedAtNs: Long) {
         val now = monotonicClockNs()
+        activeSinceNs[lease.jobId] = now
         val waitNs = (now - requestedAtNs).coerceAtLeast(0L)
         val id = leaseId(lease)
         emit(
