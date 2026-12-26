@@ -83,7 +83,14 @@ class R2AndroidSchedulerQualificationTest {
             run.adapter.complete("interactive-preview")
             run.adapter.complete("export-1")
             run.adapter.complete("export-2")
-            run.finish("policy-invariant-pass", mapOf("reservedInteractiveSlot" to "observed"))
+            val promotedExport = run.sink.events.first {
+                it.eventName == QualificationEventNames.JOB_STARTED && it.jobId == "export-2"
+            }
+            assertTrue(promotedExport.attributes.getValue("queueWaitNs").toLong() >= 0L)
+            run.finish("policy-invariant-pass", mapOf(
+                "reservedInteractiveSlot" to "observed",
+                "queuedExportPromotion" to "observed"
+            ))
         } finally {
             run.closeIfOpen()
         }
@@ -111,7 +118,24 @@ class R2AndroidSchedulerQualificationTest {
             assertEquals(listOf("background-preview"), run.adapter.complete("interactive-owner"))
             assertEquals(listOf("final-export"), run.adapter.complete("background-preview"))
             run.adapter.complete("final-export")
-            run.finish("policy-invariant-pass", mapOf("observedServiceOrder" to "BACKGROUND_PREVIEW,FINAL_EXPORT"))
+            val queuedStartEvents = run.sink.events.filter {
+                it.eventName == QualificationEventNames.JOB_STARTED &&
+                    it.jobId in setOf("background-preview", "final-export")
+            }
+            val queueWaitSamples = queuedStartEvents.map {
+                it.attributes.getValue("queueWaitNs").toLong()
+            }
+            assertEquals(2, queueWaitSamples.size)
+            assertTrue(queueWaitSamples.all { it >= 0L })
+            val queueWait = QualificationMetrics.summarizeNanos(queueWaitSamples)
+            run.finish("policy-invariant-pass", mapOf(
+                "observedServiceOrder" to "BACKGROUND_PREVIEW,FINAL_EXPORT",
+                "queueWaitSampleCount" to queueWait.sampleCount.toString(),
+                "queueWaitP50Ns" to queueWait.p50Nanos.toString(),
+                "queueWaitP95Ns" to queueWait.p95Nanos.toString(),
+                "queueWaitP99Ns" to queueWait.p99Nanos.toString(),
+                "queueWaitMaxNs" to queueWait.maxNanos.toString()
+            ))
         } finally {
             run.closeIfOpen()
         }
@@ -157,6 +181,10 @@ class R2AndroidSchedulerQualificationTest {
             assertTrue(run.adapter.cancelQueued("cancel-me"))
             assertFalse(run.adapter.cancelQueued("cancel-me"))
             assertEquals(0, run.adapter.snapshot().queuedJobs)
+            assertEquals(1, run.sink.events.count {
+                it.eventName == QualificationEventNames.CANCEL_ACKNOWLEDGED &&
+                    it.jobId == "cancel-me"
+            })
             run.adapter.complete("active-preview")
             run.finish("queued-cancellation-pass", mapOf("activeCancellation" to "not-tested"))
         } finally {
