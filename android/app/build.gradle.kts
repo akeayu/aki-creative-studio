@@ -32,15 +32,27 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Copy the canonical R2 policy source into generated sources; never fork its implementation.
-    val syncR2SchedulerSource = tasks.register<org.gradle.api.tasks.Copy>("syncR2SchedulerSource") {
-        from(file("../../prototypes/ucd/src/main/kotlin")) {
-            include("com/aki/creative/ucd/RenderResourceCoordinator.kt")
+}
+
+// Register the canonical PR #9 scheduler as generated Android source using the AGP Variant API.
+// The task copies the single authoritative JVM file; no Android fork or checked-in duplicate exists.
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        val syncR2SchedulerSource = tasks.register<org.gradle.api.tasks.Copy>(
+            "syncR2SchedulerSource${variant.name.replaceFirstChar { it.uppercase() }}"
+        ) {
+            from(file("../../prototypes/ucd/src/main/kotlin")) {
+                include("com/aki/creative/ucd/RenderResourceCoordinator.kt")
+            }
+            into(layout.buildDirectory.dir("generated/r2-scheduler/${variant.name}"))
         }
-        into(layout.buildDirectory.dir("generated/r2-scheduler"))
+        variant.sources.java?.addGeneratedSourceDirectory(syncR2SchedulerSource) {
+            it.destinationDirectory
+        }
     }
-    sourceSets.getByName("main").java.srcDir(layout.buildDirectory.dir("generated/r2-scheduler"))
-    tasks.named("preBuild").configure { dependsOn(syncR2SchedulerSource) }
+}
+
+android {
 
     testOptions {
         animationsDisabled = true
