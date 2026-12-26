@@ -1,6 +1,5 @@
 package com.aki.creativestudio.qualification
 
-import android.content.Context
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,12 +10,28 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.Closeable
 import java.io.File
+import java.security.MessageDigest
 
 @RunWith(AndroidJUnit4::class)
 class QualificationInstrumentationSmokeTest {
     @Test
     fun writesOrderedEventsToAppPrivateStorage() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val sourceSha = InstrumentationRegistry.getArguments()
+            .getString("sourceSha")
+            ?.lowercase()
+            ?: error("Pass the tested repository commit as instrumentation argument: -e sourceSha <40-char SHA>")
+        require(sourceSha.matches(Regex("[0-9a-f]{40}"))) {
+            "sourceSha must be a full 40-character Git commit SHA"
+        }
+        val installedApk = File(context.applicationInfo.sourceDir)
+        check(installedApk.isFile) { "Installed target APK is not readable" }
+        val apkSha256 = MessageDigest.getInstance("SHA-256")
+            .digest(installedApk.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(apkSha256.matches(Regex("[0-9a-f]{64}")))
+
         val output = File(context.filesDir, "dq2-smoke/events.jsonl")
         output.parentFile?.mkdirs()
         output.delete()
@@ -26,8 +41,8 @@ class QualificationInstrumentationSmokeTest {
             testCaseId = "DQ2-INSTRUMENTATION-SMOKE",
             repetition = 1,
             deviceProfileId = "instrumentation-target",
-            sourceSha = "provided-by-run-metadata",
-            apkSha256 = "provided-by-run-metadata",
+            sourceSha = sourceSha,
+            apkSha256 = apkSha256,
             fixtureManifestSha256 = "synthetic-fixture",
             settingsSha256 = "smoke-settings",
             traceId = "smoke-trace"
@@ -64,6 +79,9 @@ class QualificationInstrumentationSmokeTest {
         assertEquals(1L, first.getLong("sequenceNumber"))
         assertEquals(2L, second.getLong("sequenceNumber"))
         assertTrue(second.getLong("monotonicTimeNs") >= first.getLong("monotonicTimeNs"))
+        assertEquals(sourceSha, first.getString("sourceSha"))
+        assertEquals(apkSha256, first.getString("apkSha256"))
+        assertEquals(apkSha256, second.getString("apkSha256"))
         assertTrue(context.packageName.startsWith("com.aki.creativestudio"))
     }
 }
@@ -102,7 +120,7 @@ private class JsonlQualificationEventRecorder(
             .put("thermalStatus", event.thermalStatus)
             .put("attributes", JSONObject(event.attributes))
 
-        writer.append(json.toString()).append('\n')
+        writer.append(json.toString()).append('\\n')
         writer.flush()
     }
 
