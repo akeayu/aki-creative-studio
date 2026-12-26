@@ -20,7 +20,7 @@ class StartupMacrobenchmark {
 
     @Test
     fun coldStartup() = benchmarkRule.measureRepeated(
-        packageName = "com.aki.creativestudio.debug",
+        packageName = "com.aki.creativestudio",
         metrics = listOf(StartupTimingMetric(), FrameTimingMetric()),
         iterations = 5,
         startupMode = StartupMode.COLD,
