@@ -32,6 +32,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        animationsDisabled = true
+    }
 }
 
 // Register the canonical PR #9 scheduler as generated Android source using the AGP Variant API.
@@ -52,12 +55,6 @@ androidComponents {
     }
 }
 
-android {
-
-    testOptions {
-        animationsDisabled = true
-    }
-}
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
