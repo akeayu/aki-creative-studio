@@ -69,13 +69,13 @@ class R2AndroidSchedulerQualificationTest {
         val run = R2RunHarness("R2-DQ-02", budget, RenderSchedulingPolicy(reservedInteractiveJobSlots = 1))
         try {
             run.start()
-            assertIs<RenderAdmission.Started>(
+            assertAdmission<RenderAdmission.Started>(
                 run.adapter.submit("export-1", RenderWorkloadClass.FINAL_EXPORT, decoderSessions = 0, encoderSessions = 1)
             )
-            assertIs<RenderAdmission.Queued>(
+            assertAdmission<RenderAdmission.Queued>(
                 run.adapter.submit("export-2", RenderWorkloadClass.FINAL_EXPORT, decoderSessions = 0, encoderSessions = 1)
             )
-            assertIs<RenderAdmission.Started>(
+            assertAdmission<RenderAdmission.Started>(
                 run.adapter.submit("interactive-preview", RenderWorkloadClass.INTERACTIVE_PREVIEW)
             )
             assertEquals(2, run.adapter.snapshot().activeJobs)
@@ -99,13 +99,13 @@ class R2AndroidSchedulerQualificationTest {
         val run = R2RunHarness("R2-DQ-04", budget, policy)
         try {
             run.start()
-            assertIs<RenderAdmission.Started>(
+            assertAdmission<RenderAdmission.Started>(
                 run.adapter.submit("interactive-owner", RenderWorkloadClass.INTERACTIVE_PREVIEW)
             )
-            assertIs<RenderAdmission.Queued>(
+            assertAdmission<RenderAdmission.Queued>(
                 run.adapter.submit("background-preview", RenderWorkloadClass.BACKGROUND_PREVIEW)
             )
-            assertIs<RenderAdmission.Queued>(
+            assertAdmission<RenderAdmission.Queued>(
                 run.adapter.submit("final-export", RenderWorkloadClass.FINAL_EXPORT, decoderSessions = 0, encoderSessions = 1)
             )
             assertEquals(listOf("background-preview"), run.adapter.complete("interactive-owner"))
@@ -123,13 +123,13 @@ class R2AndroidSchedulerQualificationTest {
         val run = R2RunHarness("R2-DQ-06", budget, RenderSchedulingPolicy(reservedInteractiveJobSlots = 0))
         try {
             run.start()
-            assertIs<RenderAdmission.Started>(
+            assertAdmission<RenderAdmission.Started>(
                 run.adapter.submit("active-preview", RenderWorkloadClass.INTERACTIVE_PREVIEW)
             )
-            assertIs<RenderAdmission.Queued>(
+            assertAdmission<RenderAdmission.Queued>(
                 run.adapter.submit("queued-background", RenderWorkloadClass.BACKGROUND_PREVIEW)
             )
-            val overflow = assertIs<RenderAdmission.Rejected>(
+            val overflow = assertAdmission<RenderAdmission.Rejected>(
                 run.adapter.submit("overflow-export", RenderWorkloadClass.FINAL_EXPORT, decoderSessions = 0, encoderSessions = 1)
             )
             assertTrue(overflow.reason.contains("queue is full"))
@@ -148,10 +148,10 @@ class R2AndroidSchedulerQualificationTest {
         val run = R2RunHarness("R2-DQ-08", budget, RenderSchedulingPolicy(reservedInteractiveJobSlots = 0))
         try {
             run.start()
-            assertIs<RenderAdmission.Started>(
+            assertAdmission<RenderAdmission.Started>(
                 run.adapter.submit("active-preview", RenderWorkloadClass.INTERACTIVE_PREVIEW)
             )
-            assertIs<RenderAdmission.Queued>(
+            assertAdmission<RenderAdmission.Queued>(
                 run.adapter.submit("cancel-me", RenderWorkloadClass.BACKGROUND_PREVIEW)
             )
             assertTrue(run.adapter.cancelQueued("cancel-me"))
