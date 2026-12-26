@@ -1,0 +1,22 @@
+plugins {
+    id("com.android.test")
+}
+
+android {
+    namespace = "com.aki.creativestudio.benchmark"
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    targetProjectPath = ":app"
+}
+
+dependencies {
+    implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")
+    implementation("androidx.test.ext:junit:1.3.0")
+    implementation("androidx.test:runner:1.7.0")
+}
