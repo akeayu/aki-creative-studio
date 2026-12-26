@@ -1,0 +1,66 @@
+name: Android DQ2 app and instrumentation build
+
+on:
+  pull_request:
+    branches:
+      - docs/a2-r2-android-device-qualification-scope
+    paths:
+      - "android/**"
+      - ".github/workflows/android-dq2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-dq2-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  android-build:
+    name: Android app, unit tests and harness compilation
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact pull request revision
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install pinned Android SDK packages
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Compile app, tests and Macrobenchmark harness
+        run: >-
+          gradle --no-daemon --stacktrace -p android
+          :app:testDebugUnitTest
+          :app:assembleDebug
+          :app:assembleDebugAndroidTest
+          :benchmark:assemble
+
+      - name: Upload Android build and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-dq2-build-evidence
+          path: |
+            android/app/build/outputs/apk/**
+            android/app/build/test-results/**
+            android/app/build/reports/**
+            android/benchmark/build/outputs/apk/**
+            android/benchmark/build/reports/**
+          if-no-files-found: warn
+          retention-days: 14
