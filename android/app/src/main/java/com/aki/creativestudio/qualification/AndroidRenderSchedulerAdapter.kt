@@ -32,6 +32,14 @@ class AndroidRenderSchedulerAdapter(
     private val activeLeases = linkedMapOf<String, RenderResourceLease>()
     private val activeSinceNs = mutableMapOf<String, Long>()
 
+    fun startRun(deviceAttributes: Map<String, String>) {
+        emit(QualificationEventNames.RUN_STARTED, attributes = deviceAttributes)
+    }
+
+    fun finishRun(outcome: String, metrics: Map<String, String> = emptyMap()) {
+        emit(QualificationEventNames.RUN_COMPLETED, attributes = metrics + ("outcome" to outcome))
+    }
+
     @Synchronized
     fun submit(
         requestId: String,
