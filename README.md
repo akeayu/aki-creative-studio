@@ -27,9 +27,11 @@ A1 Product specification → A2 Technical design/feasibility → A3 Foundation �
 - [Rendering, media and performance](docs/04-rendering-and-performance.md)
 - [AI, storage, security and privacy](docs/05-ai-security-and-storage.md)
 - [QA, acceptance and roadmap](docs/06-qa-roadmap-and-governance.md)
+- [Android DQ2 build and instrumentation workspace](android/README.md)
+- [DQ2 implementation record](docs/a2/15-dq2-android-app-and-instrumentation.md)
 
 ## Qualification notice
-Advanced 3D reconstruction, physically based simulation, generative video, high-resolution multi-track editing and virtual production are hardware-, codec-, model- and implementation-dependent. They require prototypes and measured device qualification. No unlimited-track, universal 8K, or physically accurate simulation guarantee is made.
+The Android module is an experimental qualification scaffold, not a release candidate. Advanced 3D reconstruction, physically based simulation, generative video, high-resolution multi-track editing and virtual production are hardware-, codec-, model- and implementation-dependent. They require prototypes and measured device qualification. No unlimited-track, universal 8K, or physically accurate simulation guarantee is made.
 
 ## License
 No license has been selected. Public visibility does not grant reuse or redistribution rights; all rights remain reserved unless a license is added.
