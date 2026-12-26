@@ -26,8 +26,8 @@ No source dependency or runtime bridge to PR #9's JVM scheduler is added. The `Q
 | JDK | 17 | AGP runtime requirement |
 | Kotlin Android plugin | 2.5.0 | Stable toolchain pin |
 | AndroidX Benchmark | 1.5.0 | Stable Macrobenchmark dependency |
-| Compile SDK | 37 | Current supported API ceiling for AGP 9.6 |
-| Target SDK | 37 | Provisional scaffold target; runtime behavior still requires qualification |
+| Compile SDK | 36 | Stable Android platform used for CI qualification |
+| Target SDK | 36 | Provisional scaffold target; runtime behavior still requires qualification |
 | Minimum SDK | 26 | Provisional engineering floor; not a product support promise |
 | Namespace / application ID | `com.aki.creativestudio` | Provisional product namespace |
 | Version | `0.1.0-dq2` | Internal qualification scaffold only |

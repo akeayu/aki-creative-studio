@@ -15,7 +15,7 @@ The app is a qualification scaffold, not a creative editor or release candidate.
 - Gradle 9.9.3
 - JDK 17
 - Kotlin Android plugin 2.5.0
-- Compile/target SDK 37
+- Compile/target SDK 36
 - Minimum SDK 26 (provisional engineering floor)
 - AndroidX Benchmark 1.5.0
 
@@ -23,7 +23,7 @@ The namespace/application ID and SDK levels are engineering defaults for this DQ
 
 ## Build
 
-Open this `android/` directory in Android Studio, or use a Gradle 9.9.3 installation with Android SDK Platform 37 and Build Tools 37.0.0:
+Open this `android/` directory in Android Studio, or use a Gradle 9.9.3 installation with Android SDK Platform 36 and Build Tools 36.0.0:
 
 ```bash
 gradle --no-daemon -p android :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :benchmark:assemble
