@@ -1,6 +1,12 @@
 name: Android DQ2 app and instrumentation build
 
 on:
+  push:
+    branches:
+      - feat/dq2-android-app-instrumentation
+    paths:
+      - "android/**"
+      - ".github/workflows/android-dq2.yml"
   pull_request:
     branches:
       - docs/a2-r2-android-device-qualification-scope
@@ -12,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-dq2-${{ github.event.pull_request.number }}
+  group: android-dq2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
