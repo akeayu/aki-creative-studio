@@ -32,10 +32,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Compile the exact R2 policy implementation from the unchanged JVM prototype.
-    sourceSets.getByName("main").java.srcFile(
-        "../../prototypes/ucd/src/main/kotlin/com/aki/creative/ucd/RenderResourceCoordinator.kt"
-    )
+    // Copy the canonical R2 policy source into generated sources; never fork its implementation.
+    val syncR2SchedulerSource = tasks.register<org.gradle.api.tasks.Copy>("syncR2SchedulerSource") {
+        from(file("../../prototypes/ucd/src/main/kotlin")) {
+            include("com/aki/creative/ucd/RenderResourceCoordinator.kt")
+        }
+        into(layout.buildDirectory.dir("generated/r2-scheduler"))
+    }
+    sourceSets.getByName("main").java.srcDir(layout.buildDirectory.dir("generated/r2-scheduler"))
+    tasks.named("preBuild").configure { dependsOn(syncR2SchedulerSource) }
 
     testOptions {
         animationsDisabled = true

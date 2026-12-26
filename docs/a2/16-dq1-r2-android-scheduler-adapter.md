@@ -12,7 +12,7 @@ The Android app compiles the exact file:
 
 `prototypes/ucd/src/main/kotlin/com/aki/creative/ucd/RenderResourceCoordinator.kt`
 
-through an additional Android app source-file reference in `android/app/build.gradle.kts`. The policy source remains owned by the Kotlin/JVM prototype. No duplicate scheduler implementation is introduced.
+through a Gradle `Copy` task into the Android app's generated source directory before compilation. The generated file is derived directly from the canonical source on every clean build; no checked-in duplicate scheduler implementation is introduced. The JVM source and tests remain unchanged.
 
 The adapter is:
 
