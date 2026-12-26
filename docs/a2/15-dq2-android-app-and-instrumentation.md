@@ -11,7 +11,7 @@ The repository had no root Gradle build or Android application module. The exist
 
 Modules:
 - `android/app`: minimal launcher application, qualification event schema and deterministic latency-summary utility.
-- `android/benchmark`: AndroidX Macrobenchmark module targeting the app.
+- `android/benchmark`: AndroidX Macrobenchmark test module targeting the app; it uses the Android test plugin and library dependency, not the optional benchmark Gradle plugin.
 - `android/app/src/androidTest`: instrumentation smoke test and test-only JSONL recorder.
 - `.github/workflows/android-dq2.yml`: PR-only Android build verification.
 
@@ -25,7 +25,7 @@ No source dependency or runtime bridge to PR #9's JVM scheduler is added. The `Q
 | Gradle | 9.6.0 | AGP 9.5 minimum/default |
 | JDK | 17 | AGP runtime requirement |
 | Kotlin compiler | AGP built-in Kotlin support; no separate Android Kotlin plugin | Built into AGP 9.x |
-| AndroidX Benchmark | 1.5.0 | Stable Macrobenchmark dependency |
+| AndroidX Macrobenchmark | 1.5.0 | Stable instrumentation dependency |
 | Compile SDK | 36 | Stable Android platform used for CI qualification |
 | Target SDK | 36 | Provisional scaffold target; runtime behavior still requires qualification |
 | Minimum SDK | 26 | Provisional engineering floor; not a product support promise |
