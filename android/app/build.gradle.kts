@@ -32,6 +32,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Compile the exact R2 policy implementation from the unchanged JVM prototype.
+    sourceSets.getByName("main").java.srcFile(
+        "../../prototypes/ucd/src/main/kotlin/com/aki/creative/ucd/RenderResourceCoordinator.kt"
+    )
+
     testOptions {
         animationsDisabled = true
     }
