@@ -46,13 +46,14 @@ jobs:
       - name: Compile app, tests and Macrobenchmark harness
         run: >-
           gradle --no-daemon --stacktrace -p android
+          :app:lintDebug
           :app:testDebugUnitTest
           :app:assembleDebug
           :app:assembleDebugAndroidTest
           :benchmark:assemble
 
       - name: Upload Android build and test evidence
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: android-dq2-build-evidence
@@ -62,5 +63,5 @@ jobs:
             android/app/build/reports/**
             android/benchmark/build/outputs/apk/**
             android/benchmark/build/reports/**
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
