@@ -120,7 +120,7 @@ private class JsonlQualificationEventRecorder(
             .put("thermalStatus", event.thermalStatus)
             .put("attributes", JSONObject(event.attributes))
 
-        writer.append(json.toString()).append('\\n')
+        writer.append(json.toString()).append('\n')
         writer.flush()
     }
 
