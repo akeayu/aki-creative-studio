@@ -21,10 +21,10 @@ No source dependency or runtime bridge to PR #9's JVM scheduler is added. The `Q
 
 | Setting | DQ2 value | Status |
 |---|---|---|
-| Android Gradle Plugin | 9.6.0 | Stable toolchain pin |
-| Gradle | 9.9.3 | Compatible AGP pin |
+| Android Gradle Plugin | 9.5.3 | Stable patch release |
+| Gradle | 9.6.0 | AGP 9.5 minimum/default |
 | JDK | 17 | AGP runtime requirement |
-| Kotlin Android plugin | 2.5.0 | Stable toolchain pin |
+| Kotlin compiler | AGP built-in Kotlin support; no separate Android Kotlin plugin | Built into AGP 9.x |
 | AndroidX Benchmark | 1.5.0 | Stable Macrobenchmark dependency |
 | Compile SDK | 36 | Stable Android platform used for CI qualification |
 | Target SDK | 36 | Provisional scaffold target; runtime behavior still requires qualification |
@@ -110,7 +110,7 @@ DQ2 exit for this increment is a buildable Android application target, testable 
 
 ## 8. References
 
-- [Android Gradle Plugin 9.6 release notes](https://developer.android.com/build/releases/agp-9-6-0-release-notes)
+- [Android Gradle Plugin 9.5 release notes](https://developer.android.com/build/releases/agp-9-5-0-release-notes)
 - [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
 - [AndroidX Benchmark release notes](https://developer.android.com/jetpack/androidx/releases/benchmark)
 - [Android build configuration](https://developer.android.com/build)
