@@ -114,3 +114,33 @@ DQ2 exit for this increment is a buildable Android application target, testable 
 - [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html)
 - [AndroidX Benchmark release notes](https://developer.android.com/jetpack/androidx/releases/benchmark)
 - [Android build configuration](https://developer.android.com/build)
+
+
+## 9. Exact-SHA CI evidence
+
+**Verified source SHA:** `96535674b571b8a8d8c1df3cd8c680f0f43fee5a`  
+**Workflow run:** [51879816793](https://github.com/akeayu/aki-creative-studio/actions/runs/51879816793) — completed successfully.  
+**Job:** Android app, unit tests and harness compilation — success.
+
+Executed tasks:
+- `:app:testDebugUnitTest`
+- `:app:assembleDebug`
+- `:app:assembleDebugAndroidTest`
+- `:benchmark:assemble`
+
+JUnit inspection:
+- `QualificationMetricsTest`: 4 tests, 0 failures, 0 errors, 0 skipped.
+- Instrumentation smoke test compiled into the instrumentation APK; it was not executed on a device.
+- Macrobenchmark source compiled and the benchmark APK was assembled; the benchmark was not executed on a device.
+
+Artifact:
+- ID: `17885471923`
+- Name: `android-dq2-build-evidence`
+- SHA-256: `f3f9abd5ff8d2c7c8e51a128b223fa571d2f7bfb3b69b03570e94e7f4bda0596`
+
+Built APK SHA-256:
+- Debug app: `10be4237f0e75b59097c933e96b7f992fd70ccf8cfd0341d5948af7e5987277b`
+- Instrumentation APK: `ab43dbdda8db554793cf5b73a959da55920cd3fc47c3b9582d7ec4cb1dd99861`
+- Macrobenchmark APK: `4a2d33ddf9b4505a3126b998d6e8a4070da240121d8d8ebbad91d1c07b4a3a0b`
+
+This is hosted build and JVM unit-test evidence only. It is not physical-device, scheduler, media-rendering, thermal, battery, Perfetto or R2 threshold qualification.
