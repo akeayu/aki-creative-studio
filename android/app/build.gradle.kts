@@ -2,6 +2,23 @@ plugins {
     id("com.android.application")
 }
 
+abstract class CopyCanonicalR2SchedulerSource : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.InputFile
+    abstract val canonicalSource: org.gradle.api.file.RegularFileProperty
+
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val outputDirectory: org.gradle.api.file.DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun copyCanonicalSource() {
+        val destination = outputDirectory.file(
+            "com/aki/creative/ucd/RenderResourceCoordinator.kt"
+        ).get().asFile
+        destination.parentFile.mkdirs()
+        canonicalSource.get().asFile.copyTo(destination, overwrite = true)
+    }
+}
+
 android {
     namespace = "com.aki.creativestudio"
     compileSdk = 36
@@ -41,16 +58,18 @@ android {
 // The task copies the single authoritative JVM file; no Android fork or checked-in duplicate exists.
 androidComponents {
     onVariants(selector().all()) { variant ->
-        val syncR2SchedulerSource = tasks.register<org.gradle.api.tasks.Copy>(
+        val syncR2SchedulerSource = tasks.register<CopyCanonicalR2SchedulerSource>(
             "syncR2SchedulerSource${variant.name.replaceFirstChar { it.uppercase() }}"
         ) {
-            from(file("../../prototypes/ucd/src/main/kotlin")) {
-                include("com/aki/creative/ucd/RenderResourceCoordinator.kt")
-            }
-            into(layout.buildDirectory.dir("generated/r2-scheduler/${variant.name}"))
+            canonicalSource.set(
+                layout.projectDirectory.file(
+                    "../../prototypes/ucd/src/main/kotlin/com/aki/creative/ucd/RenderResourceCoordinator.kt"
+                )
+            )
+            outputDirectory.set(layout.buildDirectory.dir("generated/r2-scheduler/${variant.name}"))
         }
         variant.sources.java?.addGeneratedSourceDirectory(syncR2SchedulerSource) {
-            it.destinationDirectory
+            it.outputDirectory
         }
     }
 }
