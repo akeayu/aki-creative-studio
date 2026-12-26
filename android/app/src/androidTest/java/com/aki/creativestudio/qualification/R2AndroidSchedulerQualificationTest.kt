@@ -11,7 +11,6 @@ import com.aki.creative.ucd.RenderWorkloadClass
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertIs
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,7 +32,7 @@ class R2AndroidSchedulerQualificationTest {
                 val requestId = "interactive-$index"
                 val requestEventIndex = run.sink.events.size
                 val admission = run.adapter.submit(requestId, RenderWorkloadClass.INTERACTIVE_PREVIEW)
-                assertIs<RenderAdmission.Started>(admission)
+                assertAdmission<RenderAdmission.Started>(admission)
                 val requestEvent = run.sink.events.drop(requestEventIndex)
                     .first { it.eventName == QualificationEventNames.SCHEDULER_REQUESTED }
                 val decisionEvent = run.sink.events.drop(requestEventIndex)
@@ -81,11 +80,11 @@ class R2AndroidSchedulerQualificationTest {
             )
             assertEquals(2, run.adapter.snapshot().activeJobs)
             assertEquals(1, run.adapter.snapshot().queuedJobs)
-            run.finish("policy-invariant-pass", mapOf("reservedInteractiveSlot" to "observed"))
-        } finally {
             run.adapter.complete("interactive-preview")
             run.adapter.complete("export-1")
             run.adapter.complete("export-2")
+            run.finish("policy-invariant-pass", mapOf("reservedInteractiveSlot" to "observed"))
+        } finally {
             run.closeIfOpen()
         }
     }
@@ -111,9 +110,9 @@ class R2AndroidSchedulerQualificationTest {
             )
             assertEquals(listOf("background-preview"), run.adapter.complete("interactive-owner"))
             assertEquals(listOf("final-export"), run.adapter.complete("background-preview"))
+            run.adapter.complete("final-export")
             run.finish("policy-invariant-pass", mapOf("observedServiceOrder" to "BACKGROUND_PREVIEW,FINAL_EXPORT"))
         } finally {
-            run.adapter.complete("final-export")
             run.closeIfOpen()
         }
     }
@@ -135,10 +134,10 @@ class R2AndroidSchedulerQualificationTest {
             )
             assertTrue(overflow.reason.contains("queue is full"))
             assertEquals(1, run.adapter.snapshot().queuedJobs)
-            run.finish("bounded-queue-pass", mapOf("rejectionReason" to overflow.reason))
-        } finally {
             run.adapter.cancelQueued("queued-background")
             run.adapter.complete("active-preview")
+            run.finish("bounded-queue-pass", mapOf("rejectionReason" to overflow.reason))
+        } finally {
             run.closeIfOpen()
         }
     }
@@ -158,9 +157,9 @@ class R2AndroidSchedulerQualificationTest {
             assertTrue(run.adapter.cancelQueued("cancel-me"))
             assertFalse(run.adapter.cancelQueued("cancel-me"))
             assertEquals(0, run.adapter.snapshot().queuedJobs)
+            run.adapter.complete("active-preview")
             run.finish("queued-cancellation-pass", mapOf("activeCancellation" to "not-tested"))
         } finally {
-            run.adapter.complete("active-preview")
             run.closeIfOpen()
         }
     }
@@ -279,4 +278,10 @@ private class JsonlEventFileSink(
     }
 
     override fun close() = writer.close()
+}
+
+
+private inline fun <reified T : RenderAdmission> assertAdmission(value: RenderAdmission): T {
+    assertTrue("Expected ${T::class.simpleName}, got $value", value is T)
+    return value as T
 }
