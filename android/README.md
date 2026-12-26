@@ -15,7 +15,7 @@ The app is a qualification scaffold, not a creative editor or release candidate.
 - Gradle 9.9.3
 - JDK 17
 - Kotlin Android plugin 2.5.0
-- Compile/target SDK 36
+- Compile/target SDK 36 (Android 16 stable API level; Android 17/API 37 compatibility remains a later device check)
 - Minimum SDK 26 (provisional engineering floor)
 - AndroidX Benchmark 1.5.0
 
